@@ -2,40 +2,58 @@
 
 **Narges Kouhestani** · Language and Speech Processing · Shahid Bahonar University of Kerman
 
-How often does an SMS filter miss spam or flag legitimate messages? This course project explores how the width of a neural classifier influences that trade-off.
+How often does a spam filter miss unwanted messages or flag legitimate ones? This project compares two neural classifiers using 512-dimensional [Universal Sentence Encoder](https://tfhub.dev/google/universal-sentence-encoder/4) embeddings.
 
-## Original experiment
+[Open the notebook](sms_spam_classification.ipynb) · [Get the dataset](https://www.kaggle.com/datasets/team-ai/spam-text-message-classification)
 
-I converted each message into a 512-dimensional vector with the [Universal Sentence Encoder](https://tfhub.dev/google/universal-sentence-encoder/4) and trained a Keras classifier with two 16-unit hidden layers.
+## Test results
 
-| Original baseline | Recorded result |
+The selected model caught **139 of 158 spam messages** and incorrectly flagged **14 of 1,121 legitimate messages** in the Google Colab run. The decision threshold was 0.5.
+
+| Metric | Result |
 | --- | ---: |
-| Test messages | 1,393 |
-| Spam messages | 186 |
-| Accuracy at the default threshold | 96.84% |
-| ROC-AUC | 0.986 |
+| Overall accuracy | 97.42% |
+| Spam precision | 90.85% |
+| Spam recall | 87.97% |
+| Spam F1 | 0.8939 |
+| ROC-AUC | 0.9840 |
+| Average precision | 0.9507 |
 
-Only about 13% of the test messages were spam. A filter that lets every message through would still be about 87% accurate. Spam recall measures how many spam messages the filter catches, while precision measures how often a flagged message really is spam.
+### Confusion matrix
 
-## Revised evaluation
+| Actual class | Predicted legitimate | Predicted spam |
+| --- | ---: | ---: |
+| Legitimate | 1,107 | 14 |
+| Spam | 19 | 139 |
 
-Some original experiments reused test data for validation and threshold selection. Treat those comparisons as exploratory. The [revised notebook](sms_spam_classification.ipynb) removes duplicate cleaned messages and texts with conflicting labels, then creates stratified training, validation and test splits (60/15/25%). It compares 16 and 64 units per hidden layer using validation spam F1 at a fixed threshold of 0.5.
+Only 158 of 1,279 test messages were spam. A filter that labelled every message legitimate would achieve 87.65% accuracy while missing all spam. The selected model missed 19 spam messages.
 
-The table above comes from the original coursework. The revised workflow has different splits and has not been run here. Its results will differ. A fresh external dataset would provide a stronger independent check.
+## Experiment design
 
-## Run locally
+1. Start with 5,572 SMS messages (4,825 legitimate and 747 spam). Lowercase text, remove punctuation and English stopwords, and apply Porter stemming.
+2. Exclude empty texts and cleaned texts with conflicting labels. Keep one example per distinct cleaned text.
+3. Create stratified training, validation and test splits of approximately 60%, 15% and 25% with seed 42.
+4. Encode messages with a frozen Universal Sentence Encoder v4. Train two Keras networks with two ReLU hidden layers each, using either 16 or 64 units per layer. Both use a sigmoid output, RMSprop and binary cross-entropy for 10 epochs with batches of 32.
+5. Select the width by validation spam F1. The **16-unit** configuration was selected for test evaluation.
 
-1. Use Python 3.10 in a fresh environment. Extract the project and open a terminal in its folder.
-2. Obtain the [SMS text message dataset on Kaggle](https://www.kaggle.com/datasets/team-ai/spam-text-message-classification). The original file was named `SPAM text message 20170820 - Data.csv`. Save a copy as `spam.csv` beside the notebook. It needs columns `Category` (ham/spam) and `Message`. Raw messages are not included.
-3. Install dependencies and open the notebook.
+## Run in Google Colab
+
+1. Open the notebook in Colab. Download the dataset linked above and extract the CSV with Category and Message columns. Rename it spam.csv and upload it to session storage.
+2. If TensorFlow Hub is missing, run the following in a cell before the imports.
+
+```python
+%pip install tensorflow-hub
+```
+
+3. Run all cells in order. The first run downloads NLTK stopwords and the sentence encoder. Results can vary with hardware and library versions.
+
+For local setup, use Python 3.10 in a fresh environment, place spam.csv beside the notebook and run:
 
 ```bash
 python -m pip install -r requirements.txt
 python -m notebook sms_spam_classification.ipynb
 ```
 
-Run the cells in order. The first run downloads NLTK stopwords and the pretrained encoder. The suggested environment has not been tested end to end.
+## Interpretation
 
-## Next experiment
-
-Compare raw messages with stemmed text on the same splits to see whether removing word endings and stopwords affects spam recall.
+The original coursework baseline recorded 96.84% accuracy and 0.986 ROC-AUC on 1,393 test messages. Some exploratory comparisons reused that test split. The revised run uses deduplication and separate validation data, so the two scores cannot establish an improvement on the same examples. An independent collection of newer messages would help assess generalisation.
